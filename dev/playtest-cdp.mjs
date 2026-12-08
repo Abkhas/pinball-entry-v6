@@ -64,15 +64,32 @@ await key('keyUp', ' ', 'Space', 32);
 await sleep(300);
 s = await state();
 check('space starts game (serve)', s.state === 'serve', s.state);
-// Charge the plunger to the skill band (~0.65) and release.
+// Charge the plunger to the skill band (~0.65) and release. Aim by the
+// charge itself, not the clock: wall-clock timing in headless Chrome drifts
+// (heavy frames lose game time through the step cap), so poll the charge and
+// release inside the band. The mechanic under test is "a launch in the band
+// pays", not "720 ms of holding pays".
 await key('keyDown', ' ', 'Space', 32);
-await sleep(720);
+for (let i = 0; i < 40; i++) {
+  await sleep(100);
+  const c = await evalJs(`window.__auroralight.plunger.charge`);
+  if (c >= 0.6 && c <= 0.7) break;
+}
 await key('keyUp', ' ', 'Space', 32);
 await sleep(400);
 s = await state();
 check('launch enters play', s.state === 'play', s.state + ' ball y=' + (s.balls[0] ? s.balls[0].y : '?'));
 check('skill shot paid 25,000', s.score === 25000, 'score=' + s.score);
 // Let the ball play: flip both flippers a few times, watch it move and score.
+// A ball that fell back down the shooter lane sits on the plunger, not in
+// play: relaunch it first so the flips have a ball to hit.
+s = await state();
+if (s.balls.length && s.balls[0].y >= 890 && s.balls[0].x > 600) {
+  await key('keyDown', ' ', 'Space', 32);
+  await sleep(500);
+  await key('keyUp', ' ', 'Space', 32);
+  await sleep(400);
+}
 for (let i = 0; i < 10; i++) {
   await key('keyDown', 'z', 'KeyZ', 90);
   await sleep(120);
