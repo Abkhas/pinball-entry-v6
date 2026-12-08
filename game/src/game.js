@@ -7,7 +7,8 @@
 // band 1 -> 2 -> 3 -> 4.
 import { WALLS, PLUNGER, inDrain, inOutlane } from './table.js';
 import { makeBall, stepBall, stepRide, collideFlipper, recordTrail, SUBSTEPS, FIXED_DT } from './physics.js';
-import { makeFlippers } from './flippers.js';
+import { makeFlippers, SNAP_POINTS, SNAP_MIN_SPEED } from './flippers.js';
+import { computeBonus } from './bonus.js';
 import { Bumpers } from './bumpers.js';
 import { Ramps } from './ramps.js';
 import { Targets } from './targets.js';
@@ -52,7 +53,7 @@ export class Game {
     this.timeMs = 0;
     this.longestBallMs = 0;
     this.ballStartMs = 0;
-    this.bonusCountdown = null;
+    this.bonusTally = null;
     this.banner = null;
     this.bannerUntil = 0;
     this.staged = 0;
@@ -60,6 +61,8 @@ export class Game {
     this.hi = this.loadScores();
     this.nudgeDx = 0;
     this.nudgeDy = 0;
+    this._lastCombo = 0;
+    this._lastComboMilestone = 0;
   }
 
   loadScores() {
@@ -96,6 +99,9 @@ export class Game {
     this.longestBallMs = 0;
     this.staged = 0;
     this.proof = null;
+    this.bonusTally = null;
+    this._lastCombo = 0;
+    this._lastComboMilestone = 0;
     this.serveBall();
   }
 
@@ -150,22 +156,66 @@ export class Game {
     }
     const ballTime = this.timeMs - this.ballStartMs;
     if (ballTime > this.longestBallMs) this.longestBallMs = ballTime;
-    const bonus = this.scoring.bonusFor(this.scoring.multiplier);
-    this.scoring.bonusMult = this.scoring.multiplier;
-    this.scoring.bonusBanked += bonus;
-    this.scoring.addExact(bonus, 332, 500, 'bonus');
+    // The open chain banks before the bonus is tallied: the banked chain is
+    // part of this ball's score, and the bonus counts the best chain it built.
+    this.scoring.bankChain(332, 620);
+    // The end-of-ball bonus, audited: bonus.js turns this ball into a tally
+    // whose lines sum exactly to the total the score takes. The tally panel
+    // shows for a few seconds while the next ball serves.
+    const tally = computeBonus(this);
+    this.bonusTally = { ...tally, ball: this.ballNumber, until: this.timeMs + 3200 };
+    this.scoring.bonusBase = tally.base;
+    this.scoring.bonusMult = tally.mult;
+    this.scoring.lastBonus = tally.total;
+    this.scoring.lastBonusBase = tally.base;
+    this.scoring.bonusBanked += tally.total;
+    this.scoring.addExact(tally.total, 332, 500, 'bonus');
     this.scoring.resetMultiplier();
     this.ballSave.clearTilt();
     this.modes.endWhiteout();
     if (this.ballsRemaining > 0) {
       this.ballsRemaining -= 1;
       this.ballNumber += 1;
-      this.bonusCountdown = { amount: bonus, shown: 0 };
       this.serveBall();
       return 'lost';
     }
     this.endGame();
     return 'gameover';
+  }
+
+  // A flipper just threw the ball: fresh snap in flight, the ball leaving
+  // fast and upward off it. One snap pays once -- the flag is consumed here.
+  checkSnap(ball, flipper) {
+    if (!flipper.snapFlash) return;
+    const speed = Math.hypot(ball.vx, ball.vy);
+    if (speed < SNAP_MIN_SPEED || ball.vy >= -100) return;
+    flipper.snapFlash = false;
+    this.scoring.snapHits += 1;
+    this.scoring.addExact(SNAP_POINTS, ball.x, ball.y, 'snap');
+  }
+
+  // The combo chain feeds the rest of the game, once per frame: every
+  // chained hit pours aurora charge, every fifth chained hit steps the
+  // multiplier, and a full charge surges the multiplier once and resets.
+  feedChain() {
+    const c = this.scoring.combo;
+    if (c < this._lastCombo) {
+      this._lastComboMilestone = Math.floor(c / 5);
+    } else if (c > this._lastCombo) {
+      this.aurora.charge = Math.min(100, this.aurora.charge + 3 * (c - this._lastCombo));
+      const m = Math.floor(c / 5);
+      if (m > this._lastComboMilestone) {
+        this._lastComboMilestone = m;
+        this.scoring.stepMultiplierUp();
+        this.showBanner(`COMBO x${c} — MULTIPLIER +1`);
+      }
+    }
+    this._lastCombo = c;
+    if (this.aurora.charge >= 100) {
+      this.aurora.charge = 0;
+      this.scoring.stepMultiplierUp();
+      this.showBanner('AURORA SURGE — MULTIPLIER +1');
+    }
   }
 
   endGame() {
@@ -237,8 +287,8 @@ export class Game {
       // far enough to tunnel through a flipper or a wall.
       for (let s = 0; s < SUBSTEPS; s++) {
         stepBall(ball, FIXED_DT, WALLS);
-        collideFlipper(ball, this.flippers.left);
-        collideFlipper(ball, this.flippers.right);
+        if (collideFlipper(ball, this.flippers.left)) this.checkSnap(ball, this.flippers.left);
+        if (collideFlipper(ball, this.flippers.right)) this.checkSnap(ball, this.flippers.right);
       }
       recordTrail(ball);
       this.bumpers.update([ball], (pts, x, y) => this.scoring.addScore(pts, x, y, 'bumper'));
@@ -278,6 +328,9 @@ export class Game {
       const b = live[0];
       if (b) this.scoring.addScore(spin, b.x, b.y, 'spinner');
     }
+    // The combo chain feeds the aurora charge and the multiplier, once the
+    // frame's hits have all landed.
+    this.feedChain();
     if (this.banner && this.timeMs > this.bannerUntil) this.banner = null;
   }
 

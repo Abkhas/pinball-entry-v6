@@ -124,21 +124,24 @@ export function drawHud(ctx, game) {
   }
   text(ctx, game.ballSave.tilted ? 'AVALANCHE!' : game.ballSave.tiltWarnings ? 'TILT WARNING' : '', X + HUD_W - 18, 668, 15, '#ff8d8d', 'right');
 
-  // Hit counts (+ the bonus countdown the multiball shot must show).
-  const bonusRow = S.bonusBanked > 0;
-  panel(ctx, X, 700, HUD_W, bonusRow ? 128 : 108);
+  // Hit counts (+ the last banked bonus). The combo shown is the LIVE chain,
+  // the snap count is the hard flipper hits this game, the charge is the
+  // aurora the chain has poured in.
+  const bonusRow = S.lastBonus > 0;
+  panel(ctx, X, 700, HUD_W, bonusRow ? 140 : 128);
   text(ctx, 'THIS GAME', X + 18, 720, 14, '#7fd8e8');
   const counts = [
     [`RIBBON  x${game.ramps.ribbonHits}`, `GLACIER  x${game.ramps.glacierHits}`],
     [`FROST ORBS  ${game.bumpers.totalHits}`, `TARGETS  ${game.targets.downCount()}/6 DOWN`],
-    [`SPINS  ${game.spinner.spins}`, `COMBO  x${S.bestCombo}`],
+    [`SPINS  ${game.spinner.spins}`, `COMBO  x${S.combo}  (BEST x${S.bestCombo})`],
+    [`SNAP  x${S.snapHits}`, `AURORA CHARGE  ${Math.round(game.aurora.charge)}%`],
   ];
   counts.forEach((row, i) => {
-    text(ctx, row[0], X + 18, 746 + i * 20, 14, '#bffdff');
-    text(ctx, row[1], X + 300, 746 + i * 20, 14, '#bffdff');
+    text(ctx, row[0], X + 18, 744 + i * 18, 14, '#bffdff');
+    text(ctx, row[1], X + 300, 744 + i * 18, 14, '#bffdff');
   });
   if (bonusRow) {
-    text(ctx, `BONUS  12,500 x ${S.bonusMult}  =  ${fmt(S.bonusBanked)}`, X + 18, 806, 14, '#7dffb0');
+    text(ctx, `BONUS  ${fmt(S.lastBonusBase)} x ${S.bonusMult}  =  ${fmt(S.lastBonus)}`, X + 18, 818, 14, '#7dffb0');
   }
 
   // Controls, printed on the frame.
@@ -158,7 +161,7 @@ export function drawBanner(ctx, game) {
   ctx.translate(TABLE_X, TABLE_Y);
   ctx.fillStyle = 'rgba(2,16,32,0.88)';
   ctx.beginPath();
-  ctx.roundRect(122, 567, 420, 46, 12);
+  ctx.roundRect(122, 582, 420, 46, 12);
   ctx.fill();
   ctx.strokeStyle = game.banner.includes('WHITEOUT') ? '#7dffb0' : '#8ffaff';
   ctx.lineWidth = 3;
@@ -169,7 +172,73 @@ export function drawBanner(ctx, game) {
   ctx.textBaseline = 'middle';
   ctx.shadowColor = '#8ffaff';
   ctx.shadowBlur = 14;
-  ctx.fillText(game.banner, 332, 590);
+  ctx.fillText(game.banner, 332, 605);
+  ctx.restore();
+}
+
+// The end-of-ball bonus tally (bonus.js): a panel over the table while the
+// next ball serves, every line of the base printed with its arithmetic and
+// the total the score just took. A transient overlay -- it covers the
+// mid-table for a few seconds, the way the proof screen covers the table.
+export function drawBonusTally(ctx, game) {
+  const T = game.bonusTally;
+  if (!T || game.timeMs > T.until) return;
+  ctx.save();
+  ctx.translate(TABLE_X, TABLE_Y);
+  const X = 122;
+  const W = 420;
+  const H = 236;
+  ctx.fillStyle = 'rgba(2,16,32,0.92)';
+  ctx.beginPath();
+  ctx.roundRect(X, 290, W, H, 12);
+  ctx.fill();
+  ctx.strokeStyle = '#7dffb0';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.font = 'bold 20px Arial, Helvetica, sans-serif';
+  ctx.fillStyle = '#7dffb0';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`BALL ${T.ball} BONUS`, X + 20, 316);
+  let y = 346;
+  for (const line of T.lines) {
+    ctx.font = 'bold 15px Arial, Helvetica, sans-serif';
+    ctx.fillStyle = '#bffdff';
+    ctx.fillText(line.name, X + 20, y);
+    ctx.fillStyle = '#7fd8e8';
+    ctx.fillText(line.math, X + 190, y);
+    ctx.fillStyle = '#eaffff';
+    ctx.textAlign = 'right';
+    ctx.fillText(fmt(line.total), X + W - 20, y);
+    ctx.textAlign = 'left';
+    y += 24;
+  }
+  ctx.save();
+  ctx.strokeStyle = '#1d5a74';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(X + 20, y + 2);
+  ctx.lineTo(X + W - 20, y + 2);
+  ctx.stroke();
+  ctx.restore();
+  y += 26;
+  ctx.font = 'bold 15px Arial, Helvetica, sans-serif';
+  ctx.fillStyle = '#bffdff';
+  ctx.fillText('SUBTOTAL', X + 20, y);
+  ctx.fillStyle = '#eaffff';
+  ctx.textAlign = 'right';
+  ctx.fillText(fmt(T.base), X + W - 20, y);
+  ctx.textAlign = 'left';
+  y += 24;
+  ctx.fillStyle = '#bffdff';
+  ctx.fillText(`x MULTIPLIER ${T.mult}`, X + 20, y);
+  y += 26;
+  ctx.font = 'bold 20px Arial, Helvetica, sans-serif';
+  ctx.fillStyle = '#7dffb0';
+  ctx.fillText('TOTAL', X + 20, y);
+  ctx.fillStyle = '#eaffff';
+  ctx.textAlign = 'right';
+  ctx.fillText(fmt(T.total), X + W - 20, y);
   ctx.restore();
 }
 
@@ -219,6 +288,7 @@ export function drawProof(ctx, game) {
     ['ICE LOCKS', `${P.locks.hits} x ${fmt(P.locks.value)}`, P.locks.total],
     ['SKILL SHOT', '1 x 25,000', P.skill.total],
     ['SLINGSHOTS', `${P.slings.hits} x ${fmt(P.slings.value)}`, P.slings.total],
+    ['SNAP HITS', `${P.snap.hits} x ${fmt(P.snap.value)}`, P.snap.total],
     ['COMBO CHAIN', `${P.combo.hits} x ${fmt(P.combo.value)}`, P.combo.total],
     ['BALL 1 BONUS', `${fmt(P.bonus.base)} x ${P.bonus.mult}`, P.bonus.total],
   ];

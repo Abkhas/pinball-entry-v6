@@ -4,7 +4,7 @@
 import { FIXED_DT } from './physics.js';
 import { Game } from './game.js';
 import { drawScene, CANVAS_W, CANVAS_H } from './render.js';
-import { drawHud, drawBanner, drawProof } from './hud.js';
+import { drawHud, drawBanner, drawProof, drawBonusTally } from './hud.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 
@@ -48,6 +48,7 @@ function frame(now) {
   } else {
     drawHud(ctx, game);
     drawBanner(ctx, game);
+    drawBonusTally(ctx, game);
   }
   if (game.state === 'attract') {
     ctx.save();

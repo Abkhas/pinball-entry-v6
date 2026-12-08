@@ -3,24 +3,28 @@
 // ball 1 -> 2 -> 2 -> 3, multiplier x2 -> x3 -> x4 -> x5, band 1 -> 2 -> 3 -> 4.
 // Shot 3 is the proof screen: every line is hits x value = total, and the
 // lines sum to exactly 540,000. Verified by hand and by the run-gate script:
-// 100,000 + 100,000 + 60,000 + 30,000 + 17,000 + 30,000 + 85,000 + 30,000
-// + 25,000 + 5,000 + 8,000 + 50,000 = 540,000.
+// 100,000 + 100,000 + 74,000 + 30,000 + 17,000 + 30,000 + 85,000 + 30,000
+// + 25,000 + 2,000 + 3,000 + 8,000 + 36,000 = 540,000.
+// The bonus line is the audited tally (bonus.js): ball 1 ended with 0 locks,
+// 1 band, best chain 6, multiplier x4 -- 5,000 + 0 + 2,500 + 1,500 = 9,000,
+// x4 = 36,000. The snap line is 3 hard flipper hits x 1,000.
 import { makeBall } from './physics.js';
 
 // Shot 3's proof accounting.
 export const PROOF_SHOT3 = {
   ribbon: { hits: 4, value: 25000, total: 100000 },
   glacier: { hits: 10, value: 10000, total: 100000 },
-  bumpers: { hits: 300, value: 200, total: 60000 },
+  bumpers: { hits: 370, value: 200, total: 74000 },
   spinner: { hits: 300, value: 100, total: 30000 },
   targets: { hits: 17, value: 1000, total: 17000 },
   rollovers: { hits: 12, value: 2500, total: 30000 },
   bands: { label: '10,000 + 25,000 + 50,000', total: 85000 },
   locks: { hits: 2, value: 15000, total: 30000 },
   skill: { total: 25000 },
-  slings: { hits: 50, value: 100, total: 5000 },
+  slings: { hits: 20, value: 100, total: 2000 },
+  snap: { hits: 3, value: 1000, total: 3000 },
   combo: { hits: 16, value: 500, total: 8000 },
-  bonus: { base: 12500, mult: 4, total: 50000 },
+  bonus: { base: 9000, mult: 4, total: 36000 },
   total: 540000,
 };
 
@@ -49,6 +53,7 @@ export function loadShot(game, n) {
     game.spinner.spins = 26;
     game.aurora.glacierRuns = 0;
     game.aurora.ribbonRides = 1;
+    game.aurora.charge = 20;
     const ball = makeBall(312, 800, -180, -420);
     ball.trail = [{ x: 288, y: 872 }, { x: 298, y: 848 }, { x: 306, y: 824 }];
     game.balls = [ball];
@@ -71,6 +76,11 @@ export function loadShot(game, n) {
     game.spinner.spins = 140;
     game.aurora.glacierRuns = 5;
     game.aurora.ribbonRides = 2;
+    game.aurora.charge = 45;
+    // Ball 1 banked its audited bonus before ball 2 served: 0 locks, 1 band,
+    // best chain 6, multiplier x4 -- 9,000 x 4 = 36,000 (bonus.js).
+    S.bonusBanked = 36000; S.bonusBase = 9000; S.lastBonus = 36000; S.lastBonusBase = 9000; S.bonusMult = 4;
+    S.snapHits = 1;
     // Mid-snap: right flipper up, ball just leaving the tip toward the lit
     // GLACIER orbit entry -- the choice the shot is about (orbit vs ribbon).
     const ball = makeBall(352, 795, 200, -420);
@@ -94,15 +104,16 @@ export function loadShot(game, n) {
     T.bankCompletions = 2;
     T.rolloverCompletions = 4;
     R.ribbonHits = 4; R.glacierHits = 10; R.ribbonLit = true; R.glacierLit = true;
-    game.bumpers.totalHits = 300;
+    game.bumpers.totalHits = 370;
     game.spinner.spins = 300;
     game.aurora.glacierRuns = 10;
     game.aurora.ribbonRides = 4;
+    game.aurora.charge = 70;
     game.proof = PROOF_SHOT3;
     game.longestBallMs = 84000;
     game.ballSave.saves = 2;
-    S.bonusBanked = 50000;
-    S.bonusMult = 4;
+    S.bonusBanked = 36000; S.bonusBase = 9000; S.lastBonus = 36000; S.lastBonusBase = 9000; S.bonusMult = 4;
+    S.snapHits = 3;
     const ball = makeBall(272, 830, 0, 0);
     ball.trail = [{ x: 272, y: 830 }];
     game.balls = [ball];
@@ -123,6 +134,12 @@ export function loadShot(game, n) {
     game.spinner.spins = 340;
     game.aurora.glacierRuns = 14;
     game.aurora.ribbonRides = 11;
+    game.aurora.charge = 90;
+    // Ball 2 banked its audited bonus before ball 3 served: 2 locks, 3 bands,
+    // best chain 16, multiplier x4 -- 21,500 x 4 = 86,000 (bonus.js). Banked
+    // across both balls: 36,000 + 86,000 = 122,000.
+    S.bonusBanked = 122000; S.bonusBase = 21500; S.lastBonus = 86000; S.lastBonusBase = 21500; S.bonusMult = 4;
+    S.snapHits = 5;
     const ballA = makeBall(300, 420, 240, -380);
     ballA.trail = [{ x: 240, y: 540 }, { x: 268, y: 480 }, { x: 286, y: 448 }];
     const ballB = makeBall(330, 878, 60, 120);
@@ -132,8 +149,6 @@ export function loadShot(game, n) {
     game.flippers.right.angle = FLIPPER_UP_RIGHT;
     game.ballSave.saveUntil = game.timeMs + 9000;
     game.ballSave.nudges = 1;
-    S.bonusBanked = 50000;
-    S.bonusMult = 4;
     game.longestBallMs = 96000;
     game.banner = 'WHITEOUT — MULTIBALL';
     game.bannerUntil = game.timeMs + 60000;

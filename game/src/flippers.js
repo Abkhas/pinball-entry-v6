@@ -1,12 +1,19 @@
 // flippers.js -- the snap. A flipper is a rotating capsule with a real snap():
 // fast up-stroke, slower return, hold-up to cradle, and angular velocity the
 // ball inherits on contact (see physics.collideFlipper). Two of them, never one.
+//
+// The snap bonus: a ball the flipper THROWS -- struck while the flipper is
+// snapping up, leaving fast and upward -- pays a flat 1,000. game.js awards
+// it; this file only names the price, the speed that counts as a throw, and
+// the flag that says a fresh snap is in flight.
 import { FLIPPER_TORQUE, FLIPPER_HALF_WIDTH } from './physics.js';
 import { FLIPPERS } from './table.js';
 
 export const SNAP_TIME = 0.06;
 export const RETURN_TIME = 0.16;
 export const FLIPPER_REST_GAP_PX = 60;
+export const SNAP_POINTS = 1000;
+export const SNAP_MIN_SPEED = 700;
 
 export class Flipper {
   constructor(side) {
@@ -21,6 +28,9 @@ export class Flipper {
     this.angularVel = 0;
     this.pressed = false;
     this.halfWidth = FLIPPER_HALF_WIDTH;
+    // A fresh snap is in flight: set by snap(), consumed by game.js when it
+    // pays the snap bonus, cleared when the flipper comes back to rest.
+    this.snapFlash = false;
   }
 
   // Snap the flipper up. Called on key/mouse down; holding keeps it raised
@@ -28,6 +38,7 @@ export class Flipper {
   snap() {
     if (this.pressed) return false;
     this.pressed = true;
+    this.snapFlash = true;
     return true;
   }
 
@@ -51,6 +62,9 @@ export class Flipper {
     this.angularVel = (this.angle - prev) / Math.max(dt, 1e-6);
     // A resting flipper has no angular velocity to hand the ball.
     if (this.angle === target) this.angularVel *= 0.2;
+    // A snap that threw nothing expires when the flipper comes back to rest:
+    // a later soft touch on a raised flipper is not a snap.
+    if (!this.pressed && this.angle === this.rest) this.snapFlash = false;
     void FLIPPER_TORQUE;
   }
 

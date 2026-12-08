@@ -99,7 +99,9 @@ export const DROP_TARGETS = ['A', 'U', 'R', 'O', 'R', 'A'];
 export const DROP_ROW_Y = 545;
 export const DROP_X = [120, 192, 264, 336, 408, 480];
 export const DROP_W = 52;
-export const DROP_H = 24;
+// Tall enough to carry the letter AND its value: every floe shows what it
+// pays, standing or down.
+export const DROP_H = 36;
 
 // Top rollover lanes spelling S-K-Y. Completing all three lights a multiplier step.
 export const ROLLOVERS = [

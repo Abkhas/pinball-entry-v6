@@ -101,12 +101,16 @@ await sleep(600);
 s = await state();
 check('orb hit paid', s.score > 25000, 'score=' + s.score);
 // Force the cascade: two ribbon rides light ROSE + lock 1; a third pair lights
-// lock 2; a sixth ride lights lock 3 and opens WHITEOUT with 3 balls.
-await evalJs(`(() => { const g = window.__auroralight; g.state = 'play'; g.aurora.onRibbonRide(g); g.aurora.onRibbonRide(g); g.aurora.onRibbonRide(g); g.aurora.onRibbonRide(g); g.aurora.onRibbonRide(g); g.aurora.onRibbonRide(g); })()`);
+// lock 2; a sixth ride lights lock 3 and opens WHITEOUT with 3 balls. The
+// ball count is read back SYNCHRONOUSLY in the same eval: the extra balls
+// spawn mid-table and drain within a second with no flipper input, so a
+// later read is timing luck, not a check. The save window is armed for the
+// check so a stray drain is a re-serve, not a lost ball.
+const whiteoutBalls = await evalJs(`(() => { const g = window.__auroralight; g.state = 'play'; g.ballSave.saveUntil = g.timeMs + 30000; g.aurora.onRibbonRide(g); g.aurora.onRibbonRide(g); g.aurora.onRibbonRide(g); g.aurora.onRibbonRide(g); g.aurora.onRibbonRide(g); g.aurora.onRibbonRide(g); return g.balls.length; })()`);
 await sleep(300);
 s = await state();
 check('six ribbon rides open WHITEOUT', s.whiteout === true && s.locks === 3, `locks=${s.locks} whiteout=${s.whiteout} balls=${s.balls.length}`);
-check('whiteout adds two balls', s.balls.length >= 3, 'balls=' + s.balls.length);
+check('whiteout adds two balls', whiteoutBalls >= 3, 'balls=' + whiteoutBalls);
 // Drain all balls with no save left: game over path (last ball).
 await evalJs(`(() => { const g = window.__auroralight; g.ballSave.saveUntil = 0; g.ballsRemaining = 0; g.ballNumber = 3; for (const b of g.balls) { b.x = 332; b.y = 925; b.vx = 0; b.vy = 50; b.inLane = false; b.ride = null; } })()`);
 await sleep(800);

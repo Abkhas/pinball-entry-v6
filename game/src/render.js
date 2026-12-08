@@ -106,10 +106,52 @@ function drawPathRails(ctx, pts, color, width, glow) {
   ctx.restore();
 }
 
+// Directional chevrons along a shot path: small triangles pointing the way
+// the ball rides, so the path reads as a direction, not a decoration.
+function drawChevrons(ctx, pts, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 8;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.moveTo(7, 0);
+    ctx.lineTo(-5, -5);
+    ctx.lineTo(-5, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// One aurora curtain: a wavy vertical ribbon of light hanging between two
+// heights. The dome and the middle are lit by the same shape, so no stretch
+// of table reads flat.
+function drawCurtain(ctx, x, top, bottom, w, color) {
+  const mid = (top + bottom) / 2;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2, top);
+  ctx.bezierCurveTo(x - w / 2 + 24, top + (mid - top) * 0.6, x + w / 2 - 20, mid, x + w / 2, bottom);
+  ctx.lineTo(x - w / 2 + 8, bottom);
+  ctx.bezierCurveTo(x - w / 2 + 28, mid, x + w / 2 - 28, top + (mid - top) * 0.6, x - w / 2, top);
+  ctx.closePath();
+  ctx.fill();
+}
+
 // Deterministic starfield: same stars every frame, no flicker between shots.
 function starAt(i) {
   const x = (i * 97 + 31) % TABLE_W;
-  const y = (i * 61 + 17) % 420;
+  const y = (i * 61 + 17) % TABLE_H;
   const r = 1 + (i % 3) * 0.6;
   return { x, y, r, bright: i % 5 === 0 };
 }
@@ -166,16 +208,39 @@ function drawPlayfield(ctx, game) {
   ctx.restore();
 
   // The polar night: four sky bands, emerald at the top fading through violet
-  // and rose to deep ice at the flippers. Bands are distinct, never one smear.
-  const bands = ['#0b3a2e', '#231a44', '#3d1a30', '#041428'];
+  // and rose to deep ice at the flippers. Each band is a gradient, lighter at
+  // its top, so no band is one flat pour of colour.
+  const bands = [
+    ['#0e4a3a', '#0b3a2e'],
+    ['#2e2358', '#231a44'],
+    ['#4d2138', '#3d1a30'],
+    ['#08223e', '#041428'],
+  ];
   const bandH = TABLE_H / 4;
   for (let i = 0; i < 4; i++) {
-    ctx.fillStyle = bands[i];
+    const g = ctx.createLinearGradient(0, i * bandH, 0, (i + 1) * bandH);
+    g.addColorStop(0, bands[i][0]);
+    g.addColorStop(1, bands[i][1]);
+    ctx.fillStyle = g;
     ctx.fillRect(0, i * bandH, TABLE_W, bandH);
   }
-  // Stars crowd the sky, densest in the dome.
+  // Aurora wash over the middle bands: three soft glows -- emerald left,
+  // violet centre, rose right -- so the middle reads lit, not painted.
   ctx.save();
-  for (let i = 0; i < 90; i++) {
+  const wash = (x, y, r, color) => {
+    const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  wash(180, 420, 260, 'rgba(125,255,176,0.10)');
+  wash(330, 360, 220, 'rgba(139,127,240,0.09)');
+  wash(480, 520, 240, 'rgba(255,158,207,0.08)');
+  ctx.restore();
+  // Stars crowd the whole sky, densest in the dome, but reaching the ice.
+  ctx.save();
+  for (let i = 0; i < 140; i++) {
     const s = starAt(i);
     ctx.fillStyle = s.bright ? '#eaffff' : 'rgba(180,220,255,0.55)';
     ctx.beginPath();
@@ -193,23 +258,31 @@ function drawPlayfield(ctx, game) {
     { x: 470, color: 'rgba(125,255,176,0.14)', w: 52 },
     { x: 570, color: 'rgba(139,127,240,0.12)', w: 38 },
   ];
-  for (const c of curtains) {
-    ctx.fillStyle = c.color;
-    ctx.beginPath();
-    ctx.moveTo(c.x - c.w / 2, 30);
-    ctx.bezierCurveTo(c.x - c.w / 2 + 24, 120, c.x + c.w / 2 - 20, 200, c.x + c.w / 2, 300);
-    ctx.lineTo(c.x - c.w / 2 + 8, 300);
-    ctx.bezierCurveTo(c.x - c.w / 2 + 28, 200, c.x + c.w / 2 - 28, 120, c.x - c.w / 2, 30);
-    ctx.closePath();
-    ctx.fill();
-  }
+  for (const c of curtains) drawCurtain(ctx, c.x, 30, 300, c.w, c.color);
   ctx.restore();
-  // Cracked ice on the frozen lake, lower playfield: pale fractures catching
-  // the light, and star reflections in the ice.
+  // Aurora ribbons coil through the MIDDLE too, not just the dome: the same
+  // curtains hang between the bumpers and the drop bank, so the middle bands
+  // are lit the same way as the dome and no stretch reads as empty dark.
+  ctx.save();
+  const midCurtains = [
+    { x: 130, color: 'rgba(125,255,176,0.10)', w: 40 },
+    { x: 300, color: 'rgba(255,158,207,0.09)', w: 52 },
+    { x: 470, color: 'rgba(139,127,240,0.10)', w: 44 },
+    { x: 580, color: 'rgba(125,255,176,0.08)', w: 34 },
+  ];
+  for (const c of midCurtains) drawCurtain(ctx, c.x, 300, 640, c.w, c.color);
+  ctx.restore();
+  // Cracked ice on the frozen lake: pale fractures catching the light, and
+  // star reflections in the ice -- across the middle as well as the lower
+  // playfield, so the ice reads everywhere, not only at the flippers.
   ctx.save();
   ctx.strokeStyle = 'rgba(143,250,255,0.28)';
   ctx.lineWidth = 1.5;
   const cracks = [
+    [[100, 340], [180, 380], [260, 360]],
+    [[400, 340], [470, 390], [540, 370]],
+    [[220, 460], [300, 500], [380, 480]],
+    [[80, 520], [160, 560], [240, 540]],
     [[80, 600], [150, 640], [220, 620], [300, 660]],
     [[420, 600], [480, 650], [560, 630]],
     [[120, 700], [200, 730], [260, 710]],
@@ -223,13 +296,19 @@ function drawPlayfield(ctx, game) {
     ctx.stroke();
   }
   ctx.fillStyle = 'rgba(180,230,255,0.35)';
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 36; i++) {
     const x = (i * 173 + 47) % TABLE_W;
-    const y = 600 + ((i * 89 + 13) % 300);
+    const y = 300 + ((i * 89 + 13) % 600);
     ctx.beginPath();
     ctx.arc(x, y, 1.4, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
+  // Light spilling through the ice under the bumper triangle and the drop
+  // bank: two more glows, so the middle's busiest ground is its brightest.
+  ctx.save();
+  wash(332, 455, 190, 'rgba(143,250,255,0.10)');
+  wash(300, 545, 230, 'rgba(125,255,176,0.08)');
   ctx.restore();
   // Aurora ladder labels on the left rail, top band first: the climb reads
   // upward, POLARIS at the crown. The active band is lit; completed bands
@@ -287,16 +366,8 @@ function drawRails(ctx, game) {
   const ribbonColor = game.ramps.ribbonLit ? AURORA_LIT : VIOLET_ARMED;
   drawPathRails(ctx, RIBBON.path, 'rgba(125,255,176,0.30)', 34, false);
   drawPathRails(ctx, RIBBON.path, ribbonColor, 5, true);
-  // Chevrons along the ribbon.
-  ctx.save();
-  ctx.fillStyle = ribbonColor;
-  for (let i = 2; i < RIBBON.path.length - 1; i += 2) {
-    const p = RIBBON.path[i];
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
+  // Chevrons along the ribbon, pointing the way the ball rides.
+  drawChevrons(ctx, RIBBON.path, ribbonColor);
   text(ctx, 'RIBBON  25,000', 150, 330, 14, ribbonColor);
   // Entry gate marker.
   ctx.save();
@@ -307,11 +378,13 @@ function drawRails(ctx, game) {
   ctx.stroke();
   ctx.restore();
 
-  // GLACIER: the outer orbit, violet rails with flowing dots. Label sits
-  // low on the left wall, clear of the crown where the orb lives.
+  // GLACIER: the outer orbit, violet rails with flowing chevrons pointing
+  // the way the ball runs. Label sits low on the left wall, clear of the
+  // crown where the orb lives.
   const glacierColor = game.ramps.glacierLit ? VIOLET_ARMED : '#5a6a9a';
   drawPathRails(ctx, GLACIER.path, 'rgba(139,127,240,0.28)', 26, false);
   drawPathRails(ctx, GLACIER.path, glacierColor, 4, true);
+  drawChevrons(ctx, GLACIER.path, glacierColor);
   text(ctx, 'GLACIER', 110, 498, 14, '#c9c2ff');
   text(ctx, 'RUN 10,000', 110, 514, 11, '#d8d2ff');
 }
@@ -342,10 +415,11 @@ function drawBumpers(ctx, game) {
 
 function drawTargets(ctx, game) {
   // A-U-R-O-R-A floes: standing = bright ice letter on a lit floe,
-  // down = slid 14 px, dark indigo, letter dim.
+  // down = slid 10 px, dimmer -- but the letter stays legible, so the bank
+  // always reads A-U-R-O-R-A. Every floe carries its value under its letter.
   for (let i = 0; i < game.targets.drops.length; i++) {
     const d = game.targets.drops[i];
-    const y = d.y + (d.down ? 14 : 0);
+    const y = d.y + (d.down ? 10 : 0);
     ctx.save();
     ctx.fillStyle = d.down ? INDIGO_OFF : '#0d4a5e';
     roundRect(ctx, d.x - d.w / 2, y - d.h / 2, d.w, d.h, 4);
@@ -354,7 +428,8 @@ function drawTargets(ctx, game) {
     ctx.lineWidth = 2;
     if (!d.down) { ctx.shadowColor = ICE_LIT; ctx.shadowBlur = 10; }
     ctx.stroke();
-    text(ctx, d.letter, d.x, y, 17, d.down ? '#2a4a5e' : '#eaffff');
+    text(ctx, d.letter, d.x, y - 7, 15, d.down ? '#5a8aa0' : '#eaffff');
+    text(ctx, '1,000', d.x, y + 9, 8, d.down ? '#3d6a84' : '#7fd8e8');
     ctx.restore();
   }
   text(ctx, 'A-U-R-O-R-A  1,000', 300, DROP_ROW_Y - 34, 12, '#bffdff');
