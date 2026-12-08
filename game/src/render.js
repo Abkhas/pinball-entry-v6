@@ -166,6 +166,7 @@ export function drawScene(ctx, game) {
   drawRails(ctx, game);
   drawBumpers(ctx, game);
   drawTargets(ctx, game);
+  drawNextShot(ctx, game);
   drawSpinner(ctx, game);
   drawSlingshots(ctx, game);
   drawPolarisOrb(ctx, game);
@@ -310,6 +311,59 @@ function drawPlayfield(ctx, game) {
   wash(332, 455, 190, 'rgba(143,250,255,0.10)');
   wash(300, 545, 230, 'rgba(125,255,176,0.08)');
   ctx.restore();
+  // Aurora streams in the LOWER mid-field: two ribbons of light sweeping
+  // from the drop bank down past the spinner toward the slingshots, with
+  // star clusters caught in them. The ground beside the spinner was the
+  // table's last quiet stretch; the streams light it the same way the dome
+  // curtains light the top, so no part of the table reads as empty dark.
+  ctx.save();
+  const stream = (x0, y0, x1, y1, x2, y2, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(x1, y1, x2, y2);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(234,255,255,0.85)';
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(x1, y1, x2, y2);
+    ctx.stroke();
+  };
+  stream(150, 600, 110, 700, 130, 800, 'rgba(125,255,176,0.35)');
+  stream(514, 600, 554, 700, 534, 800, 'rgba(139,127,240,0.35)');
+  // Star clusters riding the streams: small bright points, denser where the
+  // streams bend, so the lower field reads as sky, not floor.
+  ctx.fillStyle = 'rgba(234,255,255,0.8)';
+  const cluster = [[138, 640], [122, 690], [146, 730], [118, 770], [528, 645], [546, 695], [522, 735], [548, 775]];
+  for (const [x, y] of cluster) {
+    ctx.beginPath();
+    ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Ice floes flanking the spinner: pale lit shards, no numbers on them --
+  // they are ground, not targets -- so the spinner does not sit alone.
+  ctx.strokeStyle = 'rgba(143,250,255,0.5)';
+  ctx.lineWidth = 2;
+  const floes = [
+    [[190, 640], [230, 628], [250, 652], [210, 668]],
+    [[414, 640], [454, 628], [474, 652], [434, 668]],
+  ];
+  for (const floe of floes) {
+    ctx.beginPath();
+    ctx.moveTo(floe[0][0], floe[0][1]);
+    for (let i = 1; i < floe.length; i++) ctx.lineTo(floe[i][0], floe[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(143,250,255,0.08)';
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
   // Aurora ladder labels on the left rail, top band first: the climb reads
   // upward, POLARIS at the crown. The active band is lit; completed bands
   // are checked green.
@@ -411,6 +465,46 @@ function drawBumpers(ctx, game) {
     text(ctx, '200', b.x, b.y + b.r + 12, 11, '#bffdff');
   }
   text(ctx, 'FROST ORBS', 332, 395, 13, '#7fd8e8');
+}
+
+// The NEXT marker: a small glowing pill beside the one shot that moves the
+// aurora ladder from here, so the table itself tells the player where to
+// aim. band counts bands DONE, so the next climb is AURORA_BANDS[band].
+// Skipped on the proof screen, which covers the table.
+function drawNextShot(ctx, game) {
+  if (game.staged === 3) return;
+  const band = game.modes.band;
+  const spots = [
+    { x: 120, y: 505, dx: 0, dy: 1 },   // A-U-R-O-R-A bank
+    { x: 110, y: 460, dx: -1, dy: 0 },  // GLACIER run, above its label
+    { x: 90, y: 235, dx: 0, dy: 1 },    // RIBBON entry
+    { x: 575, y: 62, dx: -1, dy: 0 },   // POLARIS ORB
+  ];
+  const s = spots[Math.min(band, 3)];
+  const pulse = 0.75 + 0.25 * Math.sin(game.timeMs / 300);
+  ctx.save();
+  ctx.globalAlpha = pulse;
+  ctx.fillStyle = 'rgba(2,16,32,0.9)';
+  ctx.strokeStyle = AURORA_LIT;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = AURORA_LIT;
+  ctx.shadowBlur = 10;
+  roundRect(ctx, s.x - 34, s.y - 11, 68, 22, 11);
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  text(ctx, 'NEXT', s.x, s.y + 1, 12, AURORA_LIT);
+  // A pointer tick toward the target, so the pill reads as a direction.
+  ctx.fillStyle = AURORA_LIT;
+  ctx.beginPath();
+  const tx = s.x + s.dx * 40;
+  const ty = s.y + s.dy * 17;
+  ctx.moveTo(tx, ty);
+  ctx.lineTo(tx - s.dy * 5 - s.dx * 6, ty - s.dx * 5 - s.dy * 6);
+  ctx.lineTo(tx + s.dy * 5 - s.dx * 6, ty + s.dx * 5 - s.dy * 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawTargets(ctx, game) {

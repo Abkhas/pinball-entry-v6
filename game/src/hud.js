@@ -1,12 +1,13 @@
-// hud.js -- the scoreboard and the proof. The HUD sits BESIDE the table, never
-// above it, so the table fills the frame top to bottom. Every number on it is
-// the game's own state: the scoreboard must change between shots and must never
+// hud.js -- the scoreboard and the proof. The HUD is a SLIM deck beside the
+// table, never a wide column crowding it: the table fills its own zone and
+// the deck carries only what the player needs. Every number on it is the
+// game's own state: the scoreboard must change between shots and must never
 // contradict itself. The proof panel does the arithmetic on screen.
-import { AURORA_BANDS, TABLE_X, TABLE_Y } from './table.js';
+import { AURORA_BANDS, TABLE_W, TABLE_X, TABLE_Y } from './table.js';
 import { MULTIPLIER_STEPS } from './scoring.js';
 
-export const HUD_X = 724;
-export const HUD_W = 544;
+export const HUD_X = 860;
+export const HUD_W = 396;
 
 function text(ctx, s, x, y, size, color, align = 'left', weight = 'bold') {
   ctx.save();
@@ -47,6 +48,16 @@ function lamp(ctx, x, y, r, color, lit) {
   ctx.restore();
 }
 
+// The next shot: the one thing that moves the aurora ladder from here.
+// band counts bands DONE, so the next band to climb is AURORA_BANDS[band].
+function nextShotLine(M) {
+  if (M.band <= 0) return 'NEXT: A-U-R-O-R-A BANK — 1,000';
+  if (M.band === 1) return 'NEXT: GLACIER RUN — 10,000';
+  if (M.band === 2) return 'NEXT: RIBBON RIDE — 25,000';
+  if (M.band === 3) return 'NEXT: POLARIS ORB — JACKPOT';
+  return 'NEXT: POLARIS JACKPOT — 250,000';
+}
+
 // The right-side HUD: title, score, high score + target, ball, multiplier
 // ladder, aurora ladder with a distinct reward per band, locks, jackpot,
 // ball-save countdown, avalanche meter, controls, hit counts.
@@ -55,16 +66,18 @@ export function drawHud(ctx, game) {
   const S = game.scoring;
   const M = game.modes;
   ctx.save();
+  // The deck's background runs from the table frame's edge to the canvas
+  // edge: one continuous cabinet, no dark gutter between table and deck.
   ctx.fillStyle = '#04101f';
-  ctx.fillRect(X - 12, 0, HUD_W + 24, 960);
+  ctx.fillRect(TABLE_X + TABLE_W + 14, 0, 1280 - (TABLE_X + TABLE_W + 14), 960);
 
-  text(ctx, 'AURORALIGHT', X + 8, 44, 44, '#7dffb0');
-  text(ctx, 'THE NORTHERN LIGHTS TABLE', X + 10, 78, 17, '#7fd8e8');
+  text(ctx, 'AURORALIGHT', X + 8, 44, 36, '#7dffb0');
+  text(ctx, 'THE NORTHERN LIGHTS TABLE', X + 10, 76, 15, '#7fd8e8');
 
   // Score.
   panel(ctx, X, 100, HUD_W, 92);
   text(ctx, 'SCORE', X + 18, 122, 15, '#7fd8e8');
-  text(ctx, fmt(S.score), X + 18, 162, 52, '#eaffff');
+  text(ctx, fmt(S.score), X + 18, 162, 44, '#eaffff');
   text(ctx, `BALL ${game.ballNumber}/3`, X + HUD_W - 18, 122, 17, '#bffdff', 'right');
   text(ctx, `x${S.multiplier}`, X + HUD_W - 18, 162, 30, S.multiplier >= 5 ? '#7dffb0' : '#8ffaff', 'right');
 
@@ -79,19 +92,20 @@ export function drawHud(ctx, game) {
   panel(ctx, X, 272, HUD_W, 64);
   text(ctx, 'MULTIPLIER', X + 18, 292, 14, '#7fd8e8');
   MULTIPLIER_STEPS.forEach((m, i) => {
-    const bx = X + 18 + i * 64;
+    const bx = X + 18 + i * 72;
     const current = m === S.multiplier;
     ctx.save();
     ctx.fillStyle = current ? '#7dffb0' : m < S.multiplier ? '#2fb9c9' : '#12283f';
     ctx.beginPath();
-    ctx.roundRect(bx, 306, 52, 22, 5);
+    ctx.roundRect(bx, 306, 60, 22, 5);
     ctx.fill();
     ctx.restore();
-    text(ctx, `x${m}`, bx + 26, 317, 15, current ? '#03202e' : '#bffdff', 'center');
+    text(ctx, `x${m}`, bx + 30, 317, 15, current ? '#03202e' : '#bffdff', 'center');
   });
 
   // Aurora ladder: four bands, each with its distinct reward. The active band
-  // is lit; completed bands are checked green.
+  // is lit; completed bands are checked green. The bottom line names the
+  // NEXT shot -- the one thing that moves the ladder from here.
   panel(ctx, X, 348, HUD_W, 168);
   text(ctx, `AURORA  ${M.band}/4 — ${M.bandName()}`, X + 18, 368, 17, '#7dffb0');
   AURORA_BANDS.forEach((z, i) => {
@@ -102,11 +116,12 @@ export function drawHud(ctx, game) {
     text(ctx, `${i + 1}. ${z.name}`, X + 46, y, 15, done ? '#7dffb0' : active ? '#eaffff' : '#5a8aa0');
     text(ctx, z.reward, X + HUD_W - 18, y, 13, done ? '#7dffb0' : '#7fd8e8', 'right');
   });
+  text(ctx, nextShotLine(M), X + 18, 500, 13, '#7dffb0');
 
   // POLARIS JACKPOT + locks.
   panel(ctx, X, 528, HUD_W, 84);
   text(ctx, 'POLARIS JACKPOT', X + 18, 548, 15, '#7fd8e8');
-  text(ctx, fmt(M.jackpotValue), X + 18, 580, 30, M.whiteoutActive ? '#7dffb0' : '#eaffff');
+  text(ctx, fmt(M.jackpotValue), X + 18, 580, 26, M.whiteoutActive ? '#7dffb0' : '#eaffff');
   text(ctx, M.whiteoutActive ? 'LIT 5x — WHITEOUT!' : M.jackpotArmed ? 'ARMED' : 'LOCKS TO ARM', X + HUD_W - 18, 548, 13, M.whiteoutActive ? '#7dffb0' : '#bffdff', 'right');
   for (let i = 0; i < 3; i++) {
     lamp(ctx, X + HUD_W - 66 + i * 26, 584, 9, '#eaffff', i < M.locks);
@@ -138,16 +153,16 @@ export function drawHud(ctx, game) {
   ];
   counts.forEach((row, i) => {
     text(ctx, row[0], X + 18, 744 + i * 18, 14, '#bffdff');
-    text(ctx, row[1], X + 300, 744 + i * 18, 14, '#bffdff');
+    text(ctx, row[1], X + 215, 744 + i * 18, 14, '#bffdff');
   });
   if (bonusRow) {
     text(ctx, `BONUS  ${fmt(S.lastBonusBase)} x ${S.bonusMult}  =  ${fmt(S.lastBonus)}`, X + 18, 818, 14, '#7dffb0');
   }
 
-  // Controls, printed on the frame.
-  text(ctx, 'Z / LEFT   ·   / RIGHT   — FLIPPERS', X + 10, 842, 15, '#bffdff');
-  text(ctx, 'SPACE hold + release — PLUNGER', X + 10, 866, 15, '#bffdff');
-  text(ctx, 'N — NUDGE   ·   CLICK — FLIPPERS / PLUNGER', X + 10, 890, 15, '#bffdff');
+  // Controls, printed on the frame, clear of the THIS GAME panel above.
+  text(ctx, 'Z / LEFT   ·   / RIGHT   — FLIPPERS', X + 10, 850, 15, '#bffdff');
+  text(ctx, 'SPACE hold + release — PLUNGER', X + 10, 874, 15, '#bffdff');
+  text(ctx, 'N — NUDGE   ·   CLICK — FLIPPERS / PLUNGER', X + 10, 898, 15, '#bffdff');
   text(ctx, 'Chase the lights. Light the sky. Wake the WHITEOUT.', X + 10, 926, 14, '#7fd8e8');
   ctx.restore();
 }

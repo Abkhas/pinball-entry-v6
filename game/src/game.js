@@ -6,8 +6,8 @@
 // 1,050,000, ball 1 -> 2 -> 2 -> 3, multiplier x2 -> x3 -> x4 -> x5,
 // band 1 -> 2 -> 3 -> 4.
 import { WALLS, PLUNGER, inDrain, inOutlane } from './table.js';
-import { makeBall, stepBall, stepRide, collideFlipper, recordTrail, SUBSTEPS, FIXED_DT } from './physics.js';
-import { makeFlippers, SNAP_POINTS, SNAP_MIN_SPEED } from './flippers.js';
+import { makeBall, stepBall, stepRide, recordTrail, SUBSTEPS, FIXED_DT, SLING_RESTITUTION } from './physics.js';
+import { makeFlippers, collideFlipper, SNAP_POINTS, SNAP_MIN_SPEED } from './flippers.js';
 import { computeBonus } from './bonus.js';
 import { Bumpers } from './bumpers.js';
 import { Ramps } from './ramps.js';
@@ -336,7 +336,9 @@ export class Game {
 
   // A slingshot fires when the ball touches its inner edge (a segment, not a
   // point -- a point check fires for balls in the plunger lane next door).
-  // A short cooldown stops one touch paying every frame the ball overlaps.
+  // The kick is a reflection off the face with SLING_RESTITUTION (lively,
+  // above 1) plus the sling's fixed shove. A short cooldown stops one touch
+  // paying every frame the ball overlaps.
   checkSlingshots(ball) {
     if (!this.slingCooldown) this.slingCooldown = { left: 0, right: 0 };
     const SLINGS = [
@@ -353,6 +355,19 @@ export class Game {
       const cx = s.x1 + t * dx;
       const cy = s.y1 + t * dy;
       if (Math.hypot(ball.x - cx, ball.y - cy) < ball.r + 6) {
+        // Reflect the incoming velocity off the sling face with restitution,
+        // then add the sling's own shove: the kick answers the ball's speed.
+        // The face normal points up into the playfield, where the ball comes
+        // from -- the two slings are mirrors, so take the normal that faces up.
+        const segLen = Math.hypot(dx, dy) || 1;
+        let nx = dy / segLen;
+        let ny = -dx / segLen;
+        if (ny > 0) { nx = -nx; ny = -ny; }
+        const vn = ball.vx * nx + ball.vy * ny;
+        if (vn < 0) {
+          ball.vx -= (1 + SLING_RESTITUTION) * vn * nx;
+          ball.vy -= (1 + SLING_RESTITUTION) * vn * ny;
+        }
         ball.vx += s.kickX;
         ball.vy += s.kickY;
         this.slingCooldown[s.side] = this.timeMs + 180;

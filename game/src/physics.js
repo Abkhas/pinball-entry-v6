@@ -1,9 +1,21 @@
 // physics.js -- the sim. Constants FIRST: they are the proof the table was
 // tuned, not scripted. Fixed timestep, substeps, circle-vs-segment walls,
-// circle bumpers, and a flipper that pushes the ball as a rotating capsule.
+// circle bumpers, and a flipper that pushes the ball as a rotating capsule
+// (the capsule itself lives in flippers.js; this file only names the shared
+// constants and steps the free ball).
 export const GRAVITY = 1500;
 export const RESTITUTION = 0.45;
 export const BUMPER_RESTITUTION = 1.18;
+// BALL_DRAG: air drag on a free ball, per second of flight. A ball fired at
+// 1,500 px/s loses ~4.5% of its speed per second -- enough that a hard orbit
+// arrives at the flipper catchable, not lethal, and slow enough that the
+// plunger skill band stays hittable. Tuned by feel: 0.02 was floaty, 0.06
+// killed the orbit; 0.045 is the table's number.
+export const BALL_DRAG = 0.045;
+// SLING_RESTITUTION: how lively the slingshots are. A sling reflects the
+// ball off its face with this restitution (above 1, so it adds energy) and
+// then adds its fixed kick; game.js does the reflect, this is the number.
+export const SLING_RESTITUTION = 1.35;
 export const FRICTION = 0.995;
 export const MAX_SPEED = 1500;
 export const SUBSTEPS = 4;
@@ -82,44 +94,13 @@ export function collideBumper(ball, b) {
   return true;
 }
 
-// Flipper as a rotating capsule: the ball collides with the swept segment and
-// inherits the contact point's angular velocity, so a snap THROWS the ball
-// instead of teleporting it. flipper: {pivotX, pivotY, len, angle, angularVel}.
-export function collideFlipper(ball, flipper) {
-  const tipX = flipper.pivotX + Math.cos(flipper.angle) * flipper.len;
-  const tipY = flipper.pivotY + Math.sin(flipper.angle) * flipper.len;
-  const c = closestOnSegment(ball.x, ball.y, flipper.pivotX, flipper.pivotY, tipX, tipY);
-  const reach = ball.r + FLIPPER_HALF_WIDTH;
-  let dx = ball.x - c.x;
-  let dy = ball.y - c.y;
-  let d = Math.hypot(dx, dy);
-  if (d >= reach) return false;
-  if (d < 0.001) { dx = 0; dy = -1; d = 1; }
-  const nx = dx / d;
-  const ny = dy / d;
-  ball.x = c.x + nx * reach;
-  ball.y = c.y + ny * reach;
-  // Contact-point velocity of the rotating flipper: v = omega x r.
-  const rx = c.x - flipper.pivotX;
-  const ry = c.y - flipper.pivotY;
-  const pvx = -flipper.angularVel * ry;
-  const pvy = flipper.angularVel * rx;
-  const rvx = ball.vx - pvx;
-  const rvy = ball.vy - pvy;
-  const vn = rvx * nx + rvy * ny;
-  if (vn < 0) {
-    ball.vx -= 1.55 * vn * nx;
-    ball.vy -= 1.55 * vn * ny;
-    // Add a share of the flipper's own motion so the snap has weight.
-    ball.vx += pvx * 0.45;
-    ball.vy += pvy * 0.45;
-  }
-  return true;
-}
-
-// One fixed-timestep physics step for a free (non-riding) ball.
+// One fixed-timestep physics step for a free (non-riding) ball. Drag bleeds
+// a little speed every step so a hard orbit arrives catchable.
 export function stepBall(ball, dt, walls) {
   ball.vy += GRAVITY * dt;
+  const drag = 1 - BALL_DRAG * dt;
+  ball.vx *= drag;
+  ball.vy *= drag;
   const sp = Math.hypot(ball.vx, ball.vy);
   if (sp > MAX_SPEED) {
     ball.vx *= MAX_SPEED / sp;

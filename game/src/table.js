@@ -4,7 +4,10 @@
 // onto the 1280 x 960 canvas. Nothing here is copied from any other table.
 export const TABLE_W = 664;
 export const TABLE_H = 936;
-export const TABLE_X = 36;
+// The table sits centred in its own zone (0..848), the slim HUD deck
+// (860..1256) beside it -- the table fills its frame instead of being
+// crowded to one side by a wide scoreboard column.
+export const TABLE_X = 92;
 export const TABLE_Y = 12;
 export const BALL_RADIUS = 9;
 export const DRAIN_Y = 920;
@@ -58,6 +61,8 @@ export const WALLS = [
 // like a real curtain of light. Entry low on the left, three coils across the
 // dome, exit at the centre dropping onto the frost orbs. Points are the rail
 // centreline; the renderer draws the wide glowing curtain from the same path.
+// The last segment dives down-left on purpose: the eject leaves along the
+// rail's own exit tangent (ramps.js), so the ball drops onto the orbs.
 export const RIBBON = {
   name: 'RIBBON',
   jackpot: 250000,
@@ -66,14 +71,16 @@ export const RIBBON = {
   path: [
     { x: 90, y: 290 }, { x: 120, y: 200 }, { x: 200, y: 130 }, { x: 330, y: 105 },
     { x: 460, y: 120 }, { x: 540, y: 180 }, { x: 520, y: 260 }, { x: 450, y: 300 },
-    { x: 380, y: 280 }, { x: 350, y: 220 }, { x: 300, y: 200 },
+    { x: 380, y: 280 }, { x: 350, y: 230 }, { x: 320, y: 270 },
   ],
-  exit: { x: 300, y: 200 },
-  exitVelocity: { x: 0, y: 420 },
+  exit: { x: 320, y: 270 },
 };
 
 // GLACIER RUN: the outer orbit hugging the walls. Entry top-right, rides
-// counter-clockwise around the table, exits feeding the left flipper.
+// counter-clockwise around the table, exits feeding the flippers. The last
+// segment runs level into the left flipper's sky: the eject leaves along the
+// rail's own exit tangent (ramps.js), up and over the flipper, never down
+// the drain.
 export const GLACIER = {
   name: 'GLACIER',
   orbitPoints: 10000,
@@ -81,10 +88,9 @@ export const GLACIER = {
   path: [
     { x: 560, y: 120 }, { x: 520, y: 55 }, { x: 320, y: 28 }, { x: 110, y: 60 },
     { x: 60, y: 160 }, { x: 48, y: 400 }, { x: 75, y: 650 }, { x: 120, y: 790 },
-    { x: 200, y: 830 },
+    { x: 230, y: 780 },
   ],
-  exit: { x: 200, y: 830 },
-  exitVelocity: { x: 200, y: -260 },
+  exit: { x: 230, y: 780 },
 };
 
 // Frost-orb pop bumpers: three, in a triangle mid-table, below the ribbon.
