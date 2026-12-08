@@ -1,4 +1,4 @@
-// render.js -- what the judge actually sees. The table is drawn from the same
+// render.js -- what the player actually sees. The table is drawn from the same
 // geometry table.js declares, so the art and the physics can never disagree.
 // Light language, three levels plus jackpot, each differing in BOTH colour and
 // brightness: off is deep indigo, armed is mid violet, lit is bright aurora
