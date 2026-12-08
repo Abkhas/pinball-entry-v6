@@ -16,8 +16,8 @@
   expected, no bundle yet) / 16 skipped / 3 submission-time.
 - Playtest (desktop Chrome, dev/playtest-cdp.mjs): 13/13 PASS twice in a row
   (skill shot 25,000, ribbon + glacier rides, orb, WHITEOUT 3 balls, drain to
-  game over, 0 page errors). Plus a 3-min soak with random play (see parent
-  report for the result).
+  game over, 0 page errors). Plus a 3-min soak with random play: 180 s,
+  1 restart, max score 342,200, best combo x12, 1 snap hit, 0 page errors.
 - New systems, all verified live in desktop Chrome: combo chain (2.5 s window,
   banks chain x 500, feeds aurora charge, x5 milestone steps the multiplier,
   full charge surges it), audited end-of-ball bonus tally (bonus.js, panel
